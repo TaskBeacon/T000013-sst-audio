@@ -62,26 +62,30 @@ def run(options: TaskRunOptions):
             settings.save_path = str(output_dir)
         settings.add_subinfo(subject_data)
 
-        if options.mode == "qa" and output_dir is not None:
+        settings.run_mode = options.mode
+        if output_dir is not None:
+            prefix = options.mode
             output_dir.mkdir(parents=True, exist_ok=True)
-            settings.res_file = str(output_dir / "qa_trace.csv")
-            settings.log_file = str(output_dir / "qa_psychopy.log")
-            settings.json_file = str(output_dir / "qa_settings.json")
+            settings.res_file = str(output_dir / f"{prefix}_trace.csv")
+            settings.log_file = str(output_dir / f"{prefix}_psychopy.log")
+            settings.json_file = str(output_dir / f"{prefix}_settings.json")
 
         settings.triggers = cfg["trigger_config"]
         trigger_runtime = initialize_triggers(mock=True) if options.mode in ("qa", "sim") else initialize_triggers(cfg)
 
         win, kb = initialize_exp(settings)
 
-        stim_bank = StimBank(win, cfg["stim_config"])
-        if bool(getattr(settings, "voice_enabled", True)) and options.mode not in ("qa", "sim"):
-            stim_bank = stim_bank.convert_to_voice(["instruction_text"], voice=settings.voice_name)
-        stim_bank = stim_bank.preload_all()
+        for stimulus in cfg["stim_config"].values():
+            if stimulus["type"] == "sound":
+                stimulus["file"] = str(task_root / stimulus["file"])
+        stim_bank = StimBank(win, cfg["stim_config"]).preload_all()
 
         settings.controller = cfg["controller_config"]
         settings.save_to_json()
         trigger_runtime.send(settings.triggers.get("exp_onset"))
         controller = Controller.from_dict(settings.controller)
+        if not 0 < controller.min_ssd <= controller.initial_ssd <= controller.max_ssd < settings.go_duration:
+            raise ValueError("SSD must leave time for both response windows")
 
         instruction = StimUnit("instruction_text", win, kb, runtime=trigger_runtime).add_stim(
             stim_bank.get("instruction_text")
@@ -89,6 +93,8 @@ def run(options: TaskRunOptions):
         if bool(getattr(settings, "voice_enabled", True)) and options.mode not in ("qa", "sim"):
             instruction.add_stim(stim_bank.get("instruction_text_voice"))
         instruction.wait_and_continue()
+        if settings.voice_enabled:
+            stim_bank.get("instruction_text_voice").stop()
 
         all_data = []
         for block_i in range(settings.total_blocks):
@@ -121,12 +127,12 @@ def run(options: TaskRunOptions):
             stop_trials = block.get_trial_data(key="condition", pattern="stop", match_type="startswith")
 
             num_go = len(go_trials)
-            num_go_hit = sum(trial.get("go_hit", False) for trial in go_trials)
+            num_go_hit = sum(trial["correct"] for trial in go_trials)
             go_hit_rate = num_go_hit / num_go if num_go > 0 else 0
 
             num_stop = len(stop_trials)
             num_stop_success = sum(
-                (not trial.get("go_ssd_key_press", False)) and (not trial.get("stop_key_press", False))
+                trial["correct"]
                 for trial in stop_trials
             )
             stop_success_rate = num_stop_success / num_stop if num_stop > 0 else 0

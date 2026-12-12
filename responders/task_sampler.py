@@ -30,11 +30,11 @@ class TaskSamplerResponder:
         self.continue_rt_s = max(0.01, float(continue_rt_s))
 
         self._rng: Any = None
-        self._failed_stop_trial_ids: set[str] = set()
+        self._late: dict[str, tuple[str, float]] = {}
 
     def start_session(self, session: SessionInfo, rng: Any) -> None:
         self._rng = rng
-        self._failed_stop_trial_ids.clear()
+        self._late.clear()
 
     def _pick_key(self, valid_keys: list[str], preferred: str | None = None) -> str | None:
         if not valid_keys:
@@ -46,7 +46,7 @@ class TaskSamplerResponder:
     def _sample_rt(self) -> float:
         if self._rng is None:
             return max(self.rt_min_s, self.rt_go_mean_s)
-        return max(self.rt_min_s, float(self._rng.normal(self.rt_go_mean_s, self.rt_go_sd_s)))
+        return max(self.rt_min_s, float(self._rng.gauss(self.rt_go_mean_s, self.rt_go_sd_s)))
 
     def _deadline(self, obs: Observation) -> float | None:
         if obs.deadline_s is not None:
@@ -63,7 +63,7 @@ class TaskSamplerResponder:
         if self._rng is None or not valid_keys:
             return Action(key=None, rt_s=None, meta={"source": "sst_audio_sampler", "reason": "unavailable"})
 
-        phase = str(obs.phase or "").strip().lower()
+        phase = str(obs.task_factors.get("stage", obs.phase) or "").strip().lower()
         condition = str(obs.condition_id or "").strip().lower()
         trial_id = str(obs.trial_id or "")
 
@@ -92,26 +92,20 @@ class TaskSamplerResponder:
             return Action(key=key, rt_s=rt_s, meta={"source": "sst_audio_sampler", "condition": condition, "outcome": "go_hit"})
 
         if condition.startswith("stop_"):
-            if phase == "pre_stop_go_window":
-                if float(self._rng.random()) < self.p_fail_stop:
-                    preferred = self.key_left if condition.endswith("left") else self.key_right
-                    key = self._pick_key(valid_keys, preferred=preferred)
-                    if key is not None:
-                        if trial_id:
-                            self._failed_stop_trial_ids.add(trial_id)
-                        rt_s = self._sample_rt()
-                        deadline = self._deadline(obs)
-                        if deadline is not None and rt_s > deadline:
-                            return Action(key=None, rt_s=None, meta={"source": "sst_audio_sampler", "condition": condition, "outcome": "late"})
-                        return Action(key=key, rt_s=rt_s, meta={"source": "sst_audio_sampler", "condition": condition, "outcome": "stop_fail_pre"})
-                return Action(key=None, rt_s=None, meta={"source": "sst_audio_sampler", "condition": condition, "outcome": "hold_pre"})
-
-            if phase == "stop_signal_window":
-                if trial_id and trial_id in self._failed_stop_trial_ids:
-                    return Action(key=None, rt_s=None, meta={"source": "sst_audio_sampler", "condition": condition, "outcome": "already_failed"})
-                return Action(key=None, rt_s=None, meta={"source": "sst_audio_sampler", "condition": condition, "outcome": "stop_success"})
-
-            return Action(key=None, rt_s=None, meta={"source": "sst_audio_sampler", "condition": condition, "outcome": "withhold"})
+            if phase == "pre_stop_go_window" and self._rng.random() < self.p_fail_stop:
+                preferred = self.key_left if condition.endswith("left") else self.key_right
+                key = self._pick_key(valid_keys, preferred)
+                rt = self._sample_rt()
+                deadline = self._deadline(obs)
+                if key and deadline is not None and rt >= deadline:
+                    self._late[trial_id] = (key, rt - deadline)
+                elif key:
+                    return Action(key=key, rt_s=rt)
+            elif phase == "stop_signal_window" and trial_id in self._late:
+                key, rt = self._late.pop(trial_id)
+                if self._deadline(obs) is None or rt < self._deadline(obs):
+                    return Action(key=key, rt_s=rt)
+            return Action(key=None, rt_s=None)
 
         return Action(key=None, rt_s=None, meta={"source": "sst_audio_sampler", "outcome": "unknown_condition"})
 
@@ -119,4 +113,4 @@ class TaskSamplerResponder:
         return None
 
     def end_session(self) -> None:
-        self._failed_stop_trial_ids.clear()
+        self._late.clear()

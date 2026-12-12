@@ -17,6 +17,8 @@ class Controller:
         condition_specific: bool = False,
         enable_logging: bool = True
     ):
+        if step <= 0 or target_success != 0.5 or not 0 < min_ssd <= initial_ssd <= max_ssd:
+            raise ValueError("Expected a bounded one-up/one-down staircase targeting 50%")
         self.initial_ssd    = initial_ssd
         self.min_ssd        = min_ssd
         self.max_ssd        = max_ssd
@@ -71,12 +73,12 @@ class Controller:
         rate = sum(self.histories[key]) / len(self.histories[key])
         old = self.ssds[key]
 
-        if rate > self.target_success:
+        if success:
             new = min(self.max_ssd, old + self.step)
         else:
             new = max(self.min_ssd, old - self.step)
 
-        self.ssds[key] = new
+        self.ssds[key] = round(new, 9)
 
         if self.enable_logging:
             label = f"[{stim}]" if stim else ""
@@ -89,14 +91,12 @@ class Controller:
         print("=== SST Controller Status ===")
         for k, hist in self.histories.items():
             label = f"[{k}]" if k else "[all]"
-            rate = sum(hist)/len(hist)
+            rate = sum(hist)/len(hist) if hist else 0.0
             ssd = self.ssds[k]
             print(f"{label} success {rate:.2%} over {len(hist)} trials → ssd {ssd:.3f}s")
 
 
 import random
-import numpy as np
-from typing import List, Optional
 
 def generate_sst_conditions(
     n_trials: int,
@@ -137,23 +137,33 @@ def generate_sst_conditions(
     rng = random.Random(seed)
 
     # 5) Shuffle & enforce constraints
-    while True:
+    if not (0 <= stop_ratio <= 1 and 0 <= min_go_start <= n_go and max_stop_run > 0):
+        raise ValueError("Impossible SST schedule")
+    for _ in range(10_000):
         rng.shuffle(trial_list)
 
         # a) First few must be go
         if any(not lbl.startswith('go') for lbl in trial_list[:min_go_start]):
             continue
 
-        # b) No more than max_stop_run stops in any 5-trial window
-        violation = False
-        for i in range(n_trials - 4):
-            window = trial_list[i:i+5]
-            if sum(lbl.startswith('stop') for lbl in window) > max_stop_run:
-                violation = True
+        run = 0
+        for label in trial_list:
+            run = run + 1 if label.startswith("stop") else 0
+            if run > max_stop_run:
                 break
-        if violation:
-            continue
+        else:
+            return trial_list
+    raise ValueError("Cannot meet the requested SST run constraints")
 
-        break
 
-    return trial_list
+def score_response(go_key, first, first_rt, ssd=None, late=None, late_rt=None):
+    """Use the first key in either window. Late RT is relative to nominal go onset."""
+    key = first or late
+    rt = first_rt if first else (ssd + late_rt if late else None)
+    if ssd is None:
+        correct = key == go_key
+        outcome = "go_correct" if correct else "go_error" if key else "go_miss"
+    else:
+        correct = not key
+        outcome = "failed_pre_stop" if first else "failed_on_stop" if late else "stop_success"
+    return dict(response_key=key or "", response_rt=rt, correct=correct, outcome=outcome)

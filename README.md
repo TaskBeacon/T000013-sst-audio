@@ -91,7 +91,7 @@ All runtime settings are in `config/config.yaml` (with `config_qa.yaml` and sim 
 |---|---|---|
 | `fixation` | `text` | Central fixation cross. |
 | `go_left` / `go_right` | `shape` | White directional arrows for go responses. |
-| `stop_signal` | `sound` | Auditory beep stop signal (`assets/beep.mp3`). |
+| `stop_signal` | `sound` | Auditory beep stop signal (`assets/stop_signal.wav`). |
 | `no_response_feedback` | `text` | Message shown after go timeout. |
 | `block_break` | `text` | Inter-block summary with go/stop metrics. |
 | `instruction_text` | `textbox` | Chinese instructions for auditory stop rule. |
@@ -133,8 +133,22 @@ All runtime settings are in `config/config.yaml` (with `config_qa.yaml` and sim 
 | `max_ssd` | `0.5` |
 | `target_success` | `0.5` |
 
+### Export and timing
+
+The session has three 70-trial blocks. Each starts with at least three go trials and contains 26 go trials and 9 stop trials per direction. Press F for left or J for right. The arrow stays white when the stop tone starts. Withhold both keys on stop trials. Only go omissions produce timeout feedback.
+
+The pooled staircase starts at 250 ms. Each successful stop increases the delay by 50 ms and each failed stop decreases it by 50 ms, within 50–500 ms. It carries across blocks. Older releases used a cumulative success threshold, so compare delay trajectories only after accounting for version.
+
+The export contains 210 trial rows. Use `subject_id`, `run_mode`, `trial_id`, `block_idx`, `condition_id`, `direction` and `phase` to identify each observation. The first F/J response determines `response_key`, `correct` and `outcome`. A missing response is a miss on go trials and a successful inhibition on stop trials. `response_rt` is in seconds from nominal go onset. For a response after the signal, it equals `ssd_s + stop_rt`. The two stage records preserve any second press. `ssd_next_s` is the bounded delay for the next stop. These fields do not estimate SSRT.
+
+The recording `assets/instruction_text_voice.mp3` is local. Validate monitor geometry and physical stimulus timing before collecting data. The stop cue uses `assets/stop_signal.wav`, a 450 ms segment of the original recording starting 47 ms into the decoded source, with a faded tail. This removes leading silence. Avoid pooling timing measurements with the previous MP3-based cue without calibration.
+
+The default human profile uses screen 0 in full screen. Configure the monitor for the acquisition station. QA and both simulation profiles run 24 trials in a window. The short profiles write `outputs/qa/qa_trace.csv`, `outputs/sim/sim_trace.csv` and `outputs/sim_sampler/sim_trace.csv`.
+
 ## 4. Methods (for academic publication)
 
 Participants completed an auditory stop-signal task with directional go responses and infrequent stop-signal inhibition trials. Each trial began with fixation, then a directional arrow requiring a left/right button response. On stop trials, a brief auditory beep was presented after a variable stop-signal delay (SSD), and participants were instructed to withhold responding.
 
 SSD was updated online using a staircase rule (increase after successful inhibition, decrease after failed inhibition), targeting approximately 50% stop success. Go/stop onset and response events were trigger-marked to support synchronized behavioral and EEG analyses.
+
+The Mandarin instruction audio lasts 36.12 seconds. Wait until it finishes, then press Space to start. Block breaks and the final screen accept Space immediately.

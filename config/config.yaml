@@ -43,7 +43,7 @@ window:
     - 1920
     - 1080
   units: deg
-  screen: 1
+  screen: 0
   bg_color: gray
   fullscreen: true
   monitor_width_cm: 60
@@ -55,6 +55,7 @@ task:
   language: Chinese
   voice_name: zh-CN-YunyangNeural
   voice_enabled: true
+  instruction_duration: 36.12
   total_blocks: 3
   total_trials: 210
   trial_per_block: 70
@@ -108,7 +109,7 @@ stimuli:
 
   stop_signal:
     type: sound
-    file: assets/beep.mp3
+    file: assets/stop_signal.wav
 
   no_response_feedback:
     type: text
@@ -129,11 +130,12 @@ stimuli:
       正确停止率：{stop_accuracy:.2f}
 
       请在充分休息后按【空格键】
-      进入下一部分。
+      继续。
     color: white
     font: SimHei
     height: 0.78
 
+  instruction_text_voice: {type: sound, file: assets/instruction_text_voice.mp3}
   instruction_text:
     type: textbox
     text: |
@@ -153,7 +155,7 @@ stimuli:
     alignment: center
     letterHeight: 0.78
     units: deg
-    size: [20, 5]
+    size: [26, 14]
 
   good_bye:
     type: textbox

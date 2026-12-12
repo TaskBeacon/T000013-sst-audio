@@ -2,7 +2,7 @@ from functools import partial
 
 from psyflow import StimUnit, next_trial_id, set_trial_context
 
-from .utils import Controller
+from .utils import Controller, score_response
 
 
 def run_trial(
@@ -24,6 +24,12 @@ def run_trial(
     cond_kind, cond_side = str(condition).split("_", 1)
     correct_key = settings.left_key if cond_side == "left" else settings.right_key
 
+    trial_data.update(
+        trial_id=trial_id, subject_id=settings.subject_id, run_mode=settings.run_mode,
+        condition_id=condition, block_id=block_id, block_idx=block_idx,
+        phase=cond_kind, direction=cond_side, go_key=correct_key,
+    )
+
     # phase: fixation
     fix_unit = make_unit(unit_label="fixation").add_stim(stim_bank.get("fixation"))
     set_trial_context(
@@ -31,7 +37,7 @@ def run_trial(
         trial_id=trial_id,
         phase="fixation",
         deadline_s=settings.fixation_duration,
-        valid_keys=list(settings.key_list),
+        valid_keys=[],
         block_id=block_id,
         condition_id=str(condition),
         task_factors={"condition": str(condition), "stage": "fixation", "block_idx": block_idx},
@@ -69,6 +75,9 @@ def run_trial(
         go_unit.to_dict(trial_data)
         resp = go_unit.get_state("key_press", False)
 
+        trial_data.update(score_response(
+            correct_key, go_unit.get_state("response"), go_unit.get_state("rt")
+        ))
         if not resp:
             no_response_unit = make_unit(unit_label="no_response_feedback").add_stim(stim_bank.get("no_response_feedback"))
             set_trial_context(
@@ -121,7 +130,7 @@ def run_trial(
             terminate_on_response=False,
         )
         go_unit.to_dict(trial_data)
-        resp1 = go_unit.get_state("key_press", False)
+
 
         rem = max(0.0, float(settings.go_duration) - float(ssd))
         stop_unit = make_unit(unit_label="stop").add_stim(go_stim).add_stim(stop_signal)
@@ -149,10 +158,15 @@ def run_trial(
             terminate_on_response=True,
         )
         stop_unit.to_dict(trial_data)
-        resp2 = stop_unit.get_state("key_press", False)
 
-        failed_stop = bool(resp1 or resp2)
-        trial_data["stop_failed"] = failed_stop
-        controller.update(success=not failed_stop, stim=cond_side)
+
+        stop_signal.stop()
+        trial_data.update(score_response(
+            correct_key, go_unit.get_state("response"), go_unit.get_state("rt"), ssd,
+            stop_unit.get_state("response"), stop_unit.get_state("rt"),
+        ))
+        trial_data["stop_failed"] = not trial_data["correct"]
+        controller.update(success=trial_data["correct"], stim=cond_side)
+        trial_data["ssd_next_s"] = controller.get_ssd(stim=cond_side)
 
     return trial_data

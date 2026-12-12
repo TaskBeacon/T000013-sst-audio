@@ -38,7 +38,7 @@
 1. State name: fixation
    - Onset trigger: `fixation_onset`
    - Stimuli shown: central fixation cross
-   - Valid keys: `task.key_list`
+   - Valid keys: none
    - Timeout behavior: auto-advance after sampled fixation interval
    - Next state: go_response_window or pre_stop_go_window
 
@@ -159,7 +159,7 @@ Participant-facing text/stimuli source:
 
 ## 8. Inference Log
 
-- Decision: auditory stop cue (`assets/beep.mp3`) used instead of visual red signal.
+- Decision: auditory stop cue (`assets/stop_signal.wav`) used instead of visual red signal.
   - Why inference was required: selected papers define modality-general stop-signal rules, not one mandatory cue modality for this repo variant.
   - Citation-supported rationale: `VERBRUGGEN2019` permits stop-signal implementations that preserve timing and inhibition rule semantics.
 
@@ -170,3 +170,5 @@ Participant-facing text/stimuli source:
 - Decision: QA/sim shortened profiles.
   - Why inference was required: validation workflows require mechanism-complete but short smoke runs.
   - Citation-supported rationale: human-study trial volume recommendations (`VERBRUGGEN2019`) are not required for non-human gate execution.
+
+The block seed is supplied by BlockUnit. The 25% target rounds to 18 stop trials per 70-trial block. QA and simulations use six stop trials per 24-trial block. Fixation has no response capture.

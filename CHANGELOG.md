@@ -4,6 +4,13 @@ All notable development changes for `T000013-sst-audio` are documented here.
 
 ## [Unreleased]
 
+### Audit 2026-12-13
+
+- Corrected the one-up/one-down staircase and recorded the first response across both windows.
+- Restored working QA and sampled responses, synchronized stimulus configuration, and added regression tests.
+- Switched to a trimmed WAV stop cue. Recalibrate sound onset before comparing with older sessions.
+
+
 ### Changed
 - Added explicit trial context metadata for the go-trial `no_response_feedback` phase.
 

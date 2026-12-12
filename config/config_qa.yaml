@@ -41,12 +41,12 @@ subinfo_mapping:
 # === Display / Window =======================================================
 window:
   size:
-    - 1920
-    - 1080
+    - 960
+    - 540
   units: deg
-  screen: 1
+  screen: 0
   bg_color: gray
-  fullscreen: true
+  fullscreen: false
   monitor_width_cm: 60
   monitor_distance_cm: 72
 
@@ -109,7 +109,7 @@ stimuli:
 
   stop_signal:
     type: sound
-    file: assets/beep.mp3
+    file: assets/stop_signal.wav
 
   no_response_feedback:
     type: text
@@ -148,7 +148,7 @@ stimuli:
     alignment: center
     letterHeight: 0.78
     units: deg
-    size: [20, 5]
+    size: [26, 14]
 
   good_bye:
     type: textbox
@@ -207,14 +207,23 @@ qa:
   output_dir: outputs/qa
   enable_scaling: true
   timing_scale: 0.05
-  min_frames: 1
+  min_frames: 5
   strict: false
   max_wait_s: 10.0
   acceptance_criteria:
     required_columns:
       - condition
+      - trial_id
+      - outcome
+      - correct
+      - run_mode
+      - subject_id
     expected_trial_count: 24
     allowed_keys:
       - f
       - j
     triggers_required: true
+
+responder:
+  type: responders.task_sampler:TaskSamplerResponder
+  kwargs: {rt_go_mean_s: 0.01, rt_go_sd_s: 0.001, rt_min_s: 0.001, continue_rt_s: 0.01}
